@@ -1,0 +1,53 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "job-1",
+      "title": "Applied AI Engineer ",
+      "department": "Engineering",
+      "team": "AI",
+      "employmentType": "FullTime",
+      "location": "Remote, Americas",
+      "secondaryLocations": [
+        {"location": "Bogota", "address": {"postalAddress": {"addressCountry": "Colombia"}}}
+      ],
+      "publishedAt": "2026-08-25T16:47:40.480+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {"postalAddress": {"addressCountry": "United States"}},
+      "jobUrl": "https://jobs.ashbyhq.com/example/job-1",
+      "applyUrl": "https://jobs.ashbyhq.com/example/job-1/application",
+      "descriptionHtml": "<p>Build RAG with Python</p>",
+      "descriptionPlain": "Build RAG with Python",
+      "shouldDisplayCompensationOnJobPostings": true,
+      "compensation": {
+        "compensationTierSummary": "$200K – $260K • Offers Equity",
+        "scrapeableCompensationSalarySummary": "$200K - $260K",
+        "compensationTiers": [],
+        "summaryComponents": [
+          {"compensationType": "EquityPercentage", "interval": "NONE",
+           "currencyCode": null, "minValue": null, "maxValue": null},
+          {"compensationType": "Salary", "interval": "1 YEAR",
+           "currencyCode": "USD", "minValue": 200000, "maxValue": 260000}
+        ]
+      }
+    },
+    {
+      "id": "job-2",
+      "title": "Data Engineer",
+      "location": "Americas (US time zones)",
+      "jobUrl": "https://jobs.ashbyhq.com/example/job-2",
+      "secondaryLocations": [],
+      "compensation": {
+        "compensationTierSummary": null,
+        "scrapeableCompensationSalarySummary": null,
+        "summaryComponents": []
+      }
+    },
+    {
+      "title": "Broken job without id",
+      "jobUrl": "https://jobs.ashbyhq.com/example/broken"
+    }
+  ]
+}

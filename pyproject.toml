@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.scripts]
-job-radar = "job_radar:main"
+job-radar = "job_radar.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]
@@ -28,6 +28,7 @@ dev = [
     "pandas-stubs>=3.1.0.261029",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "rust-just>=1.59.0",
     "types-pyyaml>=6.0.12.20261122",
 ]
 

@@ -1,2 +1,3 @@
-def main() -> None:
-    print("Hello from job-radar!")
+"""Remote Americas Job Radar."""
+
+__version__ = "0.1.0"

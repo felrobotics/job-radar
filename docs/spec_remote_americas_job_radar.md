@@ -1,26 +1,26 @@
 # Remote Americas Job Radar
 
-## Especificación funcional y técnica para construir el MVP con Claude Code
+## Functional and technical specification for building the MVP with Claude Code
 
-**Objetivo:** construir una aplicación local en Python que descubra
-vacantes de Machine Learning, AI y Data Science publicadas directamente
-por empresas que aceptan trabajo remoto desde América Latina,
-especialmente Colombia.
+**Goal:** build a local Python application that discovers Machine
+Learning, AI and Data Science job openings published directly by
+companies that accept remote work from Latin America, especially
+Colombia.
 
-**Modo de ejecución:** manual, bajo demanda. No implementar cron,
-Airflow, APScheduler, workers ni ejecución periódica.
+**Execution mode:** manual, on demand. Do not implement cron, Airflow,
+APScheduler, workers or any periodic execution.
 
 ------------------------------------------------------------------------
 
-## 1. Contexto y problema
+## 1. Context and problem
 
-La búsqueda tradicional en LinkedIn suele mostrar muchas posiciones de
-consultoras, staffing y outsourcing (por ejemplo, empresas que contratan
-talento para asignarlo a clientes). El objetivo de este proyecto es
-encontrar oportunidades de contratación directa con empresas de
-producto, SaaS, fintech, AI y startups internacionales.
+A traditional LinkedIn search tends to show many positions from
+consultancies, staffing and outsourcing firms (for example, companies
+that hire talent to place it with clients). The goal of this project is
+to find direct-hire opportunities with product, SaaS, fintech, AI
+companies and international startups.
 
-Una señal geográfica especialmente valiosa es que una oferta indique:
+An especially valuable geographic signal is a posting that says:
 
 -   `Remote, Americas`
 -   `Remote - Americas`
@@ -29,109 +29,197 @@ Una señal geográfica especialmente valiosa es que una oferta indique:
 -   `US time zone overlap`
 -   `LATAM` / `Latin America`
 -   `Worldwide` / `Global` / `Any country`
--   `Colombia` o una lista explícita de países que incluya Colombia
+-   `Colombia`, or an explicit list of countries that includes Colombia
 
-La mención de `Americas` es una señal de que la empresa podría aceptar
-candidatos fuera de Estados Unidos, pero **no demuestra por sí sola que
-Colombia sea elegible**. El sistema debe distinguir entre elegibilidad
-confirmada y probable, conservar el texto geográfico original y evitar
-afirmaciones no verificadas.
+A mention of `Americas` signals that the company might accept candidates
+outside the United States, but **it does not prove on its own that
+Colombia is eligible**. The system must keep the original location text
+and avoid unverified claims.
 
-`US time zones` normalmente indica que el trabajador puede estar en otro
-país, pero debe trabajar o solaparse con horarios de Estados Unidos.
-Colombia (UTC-5) suele tener un solapamiento práctico con horarios
-estadounidenses, pero cada oferta debe evaluarse según sus requisitos
-concretos.
+`US time zones` usually means the worker can be in another country but
+must work in, or overlap with, US hours. Colombia (UTC-5) usually has a
+practical overlap with US hours, but each posting must be judged on its
+own requirements.
 
-## 2. Resultado esperado
+## 2. Expected result
 
-Una aplicación web local, ejecutada desde el computador del usuario, con
-Streamlit como interfaz.
+A local web application, run from the user's computer, with Streamlit
+as the interface.
 
-Flujo de uso:
+Usage flow:
 
-1.  El usuario inicia la aplicación desde la terminal.
-2.  Abre el dashboard en su navegador.
-3.  Presiona **Search for jobs** para ejecutar una búsqueda manual.
-4.  El sistema obtiene/actualiza el listado de empresas y consulta sus
-    tableros públicos de Ashby.
-5.  Clasifica las vacantes por ubicación, elegibilidad geográfica,
-    familia de cargo, seniority, tecnologías y salario.
-6.  Guarda los resultados en SQLite.
-7.  El usuario explora, filtra y abre las vacantes desde el dashboard.
-8.  En otra ocasión puede ejecutar una nueva búsqueda manual y comparar
-    los resultados con los almacenados.
+1.  The user starts the application from the terminal.
+2.  Opens the dashboard in the browser.
+3.  Presses **Search for jobs** to run a manual search.
+4.  The system fetches/updates the list of companies and queries their
+    public Ashby job boards.
+5.  It tags the jobs by location, job family, seniority, technologies
+    and salary.
+6.  It saves the results in SQLite.
+7.  The user explores, filters and opens the jobs from the dashboard.
+8.  Another time, the user can run a new manual search and compare the
+    results with the stored ones.
 
-Debe existir también un modo **Explore saved jobs**, que muestre lo ya
-guardado sin volver a consultar las fuentes.
+There must also be an **Explore saved jobs** mode that shows what is
+already stored without querying the sources again.
 
-## 3. Fuentes de datos
+## 3. Data sources
 
-### 3.1 Directorio de empresas Ashby de Deriverge
+### 3.1 Deriverge directory of Ashby companies
 
-Directorio compartido durante la conversación:
+Directory shared during the conversation:
 
 https://deriverge.com/tools/companies-using-ashby/
 
-Se indicó en la investigación que el directorio reunía aproximadamente
-3.505 empresas con tableros públicos de Ashby. Este número es una
-referencia observada durante la conversación, no un valor fijo: la
-aplicación debe obtener el listado actual y no codificar el total.
+The research noted that the directory listed about 3,505 companies with
+public Ashby job boards. This number is a reference observed at the
+time, not a fixed value: the application must fetch the current list
+and must not hard-code the total.
 
-Propósito: - Descubrir compañías que utilizan Ashby. - Obtener el
-identificador/slug de cada tablero público. - Construir el registro
-local de empresas.
+Purpose:
 
-**Importante:** inspeccionar el HTML, los enlaces, la estructura de la
-página y las posibles fuentes de datos del directorio antes de
-implementar el extractor. No asumir que su estructura o endpoints
-permanecerán estables. Implementar paginación si existe y registrar
-errores. Si la extracción automática no es fiable, permitir importar un
-CSV de empresas como alternativa.
+-   Discover companies that use Ashby.
+-   Get the identifier/slug of each public job board.
+-   Build the local company registry.
 
-Campos mínimos de empresa: - `company_name` - `ashby_slug` -
-`careers_url` - `directory_source` - `discovered_at` -
-`last_checked_at` - `active` (si se puede determinar)
+**Important:** inspect the page's HTML, links, structure and possible
+data sources before implementing the extractor. Do not assume its
+structure or endpoints will stay stable. Implement pagination if it
+exists and log errors. If automatic extraction is not reliable, allow
+importing a CSV of companies as an alternative.
 
-### 3.2 API pública de publicación de vacantes de Ashby
+Minimum company fields:
 
-Documentación oficial:
+-   `company_name`
+-   `ashby_slug`
+-   `careers_url`
+-   `directory_source`
+-   `discovered_at`
+-   `last_checked_at`
+-   `active` (if it can be determined)
+
+#### 3.1.1 Directory data source (verified 2026-11-27)
+
+No HTML scraping is needed. The directory page loads its table from a
+static JSON file:
+
+``` text
+https://deriverge.com/tools/data/ats/ashby.json
+```
+
+Findings:
+
+-   License: CC BY 4.0 (attribution to Deriverge). `robots.txt` allows
+    all.
+-   Updated daily by Deriverge (`"updated": "2026-11-25"` at
+    inspection).
+-   No pagination: one file of about 200 KB with every company.
+-   Shape:
+
+``` json
+{
+  "ats": "ashby", "name": "Ashby", "updated": "2026-11-25",
+  "cap": null, "unit": "companies",
+  "columns": ["company", "key", "country", "openJobs", "website"],
+  "rows": [["OpenAI", "openai", "US", 877, "https://openai.com/"], ...]
+}
+```
+
+-   `key` is the Ashby board slug. Careers URL:
+    `https://jobs.ashbyhq.com/{key}`.
+-   At inspection: 3,505 companies, about 63,300 open jobs, 164
+    companies with 0 open jobs, no duplicate or empty slugs.
+-   Some slugs contain spaces (e.g. `ideal dental`), so they must be
+    URL-encoded when calling the Ashby API.
+-   Read columns by name from `columns`, not by position.
+-   Fallback: CSV import (the page's own CSV export has the columns
+    `company, careers_page, website, main_country, open_jobs, ats`).
+
+### 3.2 Ashby public job posting API
+
+Official documentation:
 https://developers.ashbyhq.com/docs/public-job-posting-api
 
-Endpoint de ejemplo:
+Example endpoint:
 
 ``` text
 https://api.ashbyhq.com/posting-api/job-board/{company_slug}?includeCompensation=true
 ```
 
-Ejemplo conceptual con `curl`:
+Conceptual example with `curl`:
 
 ``` bash
 curl "https://api.ashbyhq.com/posting-api/job-board/montecarlodata?includeCompensation=true"
 ```
 
-La API pública puede devolver información como: - título - ubicación -
-ubicaciones secundarias - tipo de lugar de trabajo - indicador remoto -
-descripción en texto - fecha de publicación - URL de la vacante - URL de
-aplicación - compensación, cuando esté disponible
+The public API can return information such as:
 
-No asumir que todos los tableros devuelven todos los campos ni que el
-esquema es inmutable. Validar y normalizar las respuestas con Pydantic.
-Manejar respuestas vacías, errores HTTP, timeouts y cambios de esquema.
+-   title
+-   location
+-   secondary locations
+-   workplace type
+-   remote flag
+-   plain-text description
+-   publish date
+-   job URL
+-   apply URL
+-   compensation, when available
 
-No utilizar scraping del HTML de cada oferta si la API pública
-proporciona los datos necesarios.
+Do not assume every board returns every field or that the schema never
+changes. Validate and normalize responses with Pydantic. Handle empty
+responses, HTTP errors, timeouts and schema changes.
 
-### 3.3 Otras fuentes futuras
+Do not scrape the HTML of each posting if the public API provides the
+needed data.
 
-El MVP debe concentrarse en Ashby. Diseñar interfaces de conectores para
-permitir agregar Greenhouse y Lever más adelante, pero **no implementar
-esos conectores en la primera versión**.
+#### 3.2.1 Verified response schema (2026-11-27)
 
-## 4. Perfiles profesionales que debe detectar
+Tested with `montecarlodata`, `revenuecat` and `nousresearch`
+(`apiVersion: 1`). The response is `{"apiVersion": ..., "jobs": [...]}`.
+Every job had these fields:
 
-Incluir sinónimos y variantes de títulos. La clasificación debe ser
-flexible y configurable mediante YAML.
+`id`, `title`, `department`, `team`, `employmentType`, `location`,
+`secondaryLocations` (list of `{location, address}`), `publishedAt`,
+`isListed`, `isRemote`, `workplaceType`, `address.postalAddress`
+(`addressCountry`, `addressRegion`, `addressLocality`), `jobUrl`,
+`applyUrl`, `descriptionHtml`, `descriptionPlain`,
+`shouldDisplayCompensationOnJobPostings`, `compensation`.
+
+Compensation is already structured, so no free-text parsing is needed:
+
+``` json
+"compensation": {
+  "compensationTierSummary": "$220K • Offers Equity",
+  "scrapeableCompensationSalarySummary": "$220K",
+  "summaryComponents": [
+    {"compensationType": "Salary", "interval": "1 YEAR",
+     "currencyCode": "USD", "minValue": 220000, "maxValue": 220000},
+    {"compensationType": "EquityPercentage", "interval": "NONE",
+     "currencyCode": null, "minValue": null, "maxValue": null}
+  ]
+}
+```
+
+Seen `compensationType` values: `Salary`, `EquityPercentage`,
+`EquityCashValue`, `Commission`. Salary is taken from the `Salary`
+component; the others are not added to it.
+
+Observed location strings: `Remote, Americas`, `Americas`,
+`Americas (US time zones)`, `Remote, US`, `London`, `New York City`.
+
+An unknown slug returns HTTP 404 (`Not Found`). The job `id` is a stable
+UUID and is used as the dedup key together with the company.
+
+### 3.3 Future sources
+
+The MVP must focus on Ashby. Design connector interfaces so Greenhouse
+and Lever can be added later, but **do not implement those connectors
+in the first version**.
+
+## 4. Job profiles to detect
+
+Include synonyms and title variants. Matching must be flexible and
+configurable through YAML.
 
 ### Machine Learning / Applied Science
 
@@ -156,7 +244,7 @@ flexible y configurable mediante YAML.
 -   Decision Scientist
 -   Research Data Scientist
 -   Quantitative Data Scientist
--   Data Science Manager (opcional; clasificar por separado)
+-   Data Science Manager (optional; classify separately)
 
 ### AI / LLM / Agentic Systems
 
@@ -171,68 +259,49 @@ flexible y configurable mediante YAML.
 -   AI Evaluation Engineer
 -   Evals Engineer
 
-### Data Engineering (categoría secundaria)
+### Data Engineering (secondary category)
 
 -   Senior Data Engineer
 -   Data Engineer
 -   Analytics Engineer
 -   Data Platform Engineer
 
-La interfaz debe permitir activar/desactivar familias de cargos. La
-prioridad principal es Senior ML Engineer, Applied AI Engineer y Senior
-Data Scientist.
+The interface must let the user turn job families on and off. The main
+priorities are Senior ML Engineer, Applied AI Engineer and Senior Data
+Scientist.
 
-## 5. Clasificación geográfica
+## 5. Geographic classification
 
-La ubicación es uno de los atributos más importantes del producto. Crear
-un clasificador basado en reglas, auditable y configurable. No usar un
-LLM de pago como dependencia del MVP.
+> **MVP decision (2026-11-27):** the keywords in this section are used
+> as **simple filters**. Each job is tagged with every location keyword
+> found in its location and secondary locations, and the user filters
+> by those tags. No precedence rules or eligibility state machine in the
+> MVP. The original location text is always shown. The states below are
+> kept as reference for a later version.
 
-### 5.1 Estados de elegibilidad
+Location is one of the most important attributes of the product. Build
+a rule-based, auditable and configurable matcher. Do not use a paid LLM
+as a dependency of the MVP.
 
-Utilizar, como mínimo, estos valores:
+### 5.1 Eligibility states (reference for a later version)
 
-  -----------------------------------------------------------------------
-  Estado                              Significado
-  ----------------------------------- -----------------------------------
-  `CONFIRMED_COLOMBIA`                Colombia aparece explícitamente
-                                      entre los países o ubicaciones
-                                      admitidos
+| State | Meaning |
+|---|---|
+| `CONFIRMED_COLOMBIA` | Colombia appears explicitly among the allowed countries or locations |
+| `CONFIRMED_LATAM` | The posting explicitly says LATAM / Latin America is an eligible region |
+| `AMERICAS_UNVERIFIED` | Says Americas, but does not confirm the allowed countries |
+| `US_TIMEZONE_REQUIRED` | Requires overlap with US hours; eligible country not yet confirmed |
+| `WORLDWIDE_UNVERIFIED` | Says Worldwide / Global / Any country, but there may be legal or payroll restrictions |
+| `COUNTRY_LIST_REVIEW` | A country list was found; check whether it includes Colombia |
+| `NORTH_AMERICA_ONLY` | The posting seems limited to the US/Canada or another restricted definition of North America |
+| `US_ONLY` | United States only |
+| `NOT_REMOTE_OR_UNCLEAR` | No remote condition found, or not enough information |
 
-  `CONFIRMED_LATAM`                   La oferta indica explícitamente
-                                      LATAM / Latin America como región
-                                      elegible
+The states may be extended, but must stay separate: `Americas` does not
+equal `LATAM`, and `US time zones` is a working-hours condition, not a
+confirmation of country eligibility.
 
-  `AMERICAS_UNVERIFIED`               Indica Americas, pero no confirma
-                                      los países admitidos
-
-  `US_TIMEZONE_REQUIRED`              Exige solapamiento con horario
-                                      estadounidense; país elegible aún
-                                      no confirmado
-
-  `WORLDWIDE_UNVERIFIED`              Dice Worldwide / Global / Any
-                                      country, pero existen posibles
-                                      restricciones legales o de nómina
-
-  `COUNTRY_LIST_REVIEW`               Lista de países detectada;
-                                      comprobar si incluye Colombia
-
-  `NORTH_AMERICA_ONLY`                La oferta parece limitarse a
-                                      Estados Unidos/Canadá u otra
-                                      definición restringida de
-                                      Norteamérica
-
-  `US_ONLY`                           Exclusivamente Estados Unidos
-
-  `NOT_REMOTE_OR_UNCLEAR`             No se detecta condición remota o la
-                                      información es insuficiente
-  -----------------------------------------------------------------------
-
-Los estados pueden ampliarse, pero deben mantenerse separados:
-`Americas` no equivale a `LATAM`, y `US time zones` es una condición
-horaria, no una confirmación de elegibilidad por país.
-
-### 5.2 Palabras y expresiones a detectar
+### 5.2 Words and expressions to detect
 
 -   `Remote, Americas`
 -   `Remote - Americas`
@@ -256,38 +325,41 @@ horaria, no una confirmación de elegibilidad por país.
 -   `Brazil`
 -   `Argentina`
 
-No clasificar una oferta como `CONFIRMED_COLOMBIA` simplemente porque
-mencione Americas, US time zones, North America o que sea remote.
+Do not treat a posting as confirmed for Colombia just because it
+mentions Americas, US time zones, North America, or is remote.
 
-### 5.3 Guardar evidencia
+### 5.3 Keep the evidence
 
-Por cada vacante guardar: - `location_raw`: texto geográfico original. -
-`workplace_type_raw`: modalidad original. - `eligibility_status`:
-clasificación del sistema. - `eligibility_reason`: explicación breve de
-la regla aplicada. - `eligible_countries`: lista de países, únicamente
-si se extrae de evidencia explícita. - `timezone_requirement`: requisito
-horario detectado. - `eligibility_confidence`: valor cualitativo (por
-ejemplo, high/medium/low), sin presentarlo como probabilidad
-estadística.
+For each job store:
 
-Mostrar siempre el texto original junto a la clasificación para que el
-usuario pueda verificarla.
+-   `location_raw`: original location text.
+-   `workplace_type_raw`: original workplace type.
+-   The location tags that matched.
 
-## 6. Extracción y normalización de otros atributos
+Always show the original text next to the tags so the user can verify
+them.
+
+## 6. Extracting and normalizing other attributes
 
 ### Seniority
 
-Clasificar como: - Intern / Junior - Mid-level - Senior - Staff /
-Principal - Manager / Director - Unknown
+Classify as:
 
-No inferir seniority exclusivamente por años de experiencia si el título
-no lo indica. La descripción puede aportar evidencia adicional.
+-   Intern / Junior
+-   Mid-level
+-   Senior
+-   Staff / Principal
+-   Manager / Director
+-   Unknown
 
-### Tecnologías y competencias
+Do not infer seniority only from years of experience if the title does
+not say it. The description can add extra evidence.
 
-Extraer menciones de una lista configurable, incluyendo:
+### Technologies and skills
 
-**Lenguajes y ML:** Python, SQL, PyTorch, TensorFlow, scikit-learn,
+Extract mentions from a configurable list, including:
+
+**Languages and ML:** Python, SQL, PyTorch, TensorFlow, scikit-learn,
 XGBoost.
 
 **ML systems / MLOps:** MLflow, Airflow, Kubeflow, Feast, model
@@ -300,102 +372,138 @@ AI, evaluation, LLM-as-a-judge, fine-tuning, LangChain, LlamaIndex.
 
 **Cloud:** AWS, GCP, Azure, SageMaker, Bedrock.
 
-Guardar coincidencias como lista normalizada y conservar descripción
-original.
+Store the matches as a normalized list and keep the original
+description.
 
-### Salario
+### Salary
 
-Cuando exista compensación: - Extraer mínimo, máximo y moneda. -
-Conservar el texto original. - Identificar periodicidad (hora, mes, año)
-si está indicada. - No convertir a COP/USD sin registrar la tasa de
-cambio y la fecha usada. - No asumir que salario base, bonus y equity
-son equivalentes. - Si la moneda o periodicidad es ambigua, marcar como
-`salary_unparsed`.
+When compensation is present:
 
-El objetivo salarial de búsqueda del usuario es aproximadamente USD
-6.000--8.000 mensuales o superior. Es un filtro de preferencia, no un
-criterio para descartar automáticamente ofertas sin salario publicado.
+-   Extract minimum, maximum and currency.
+-   Keep the original text.
+-   Identify the period (hour, month, year) if given.
+-   Do not convert to COP/USD without recording the exchange rate and
+    date used.
+-   Do not treat base salary, bonus and equity as equivalent.
+-   If the currency or period is ambiguous, mark it as
+    `salary_unparsed`.
 
-### Tipo de empresa / contratación
+The user's salary target is roughly USD 6,000–8,000 per month or more.
+It is a preference filter, not a reason to automatically drop jobs that
+do not publish a salary.
 
-Permitir una clasificación manual o basada en señales: - Product
-company - SaaS - Fintech - AI company - Startup - Consulting - Staffing
-/ recruiting - Unknown
+### Company / hiring type
 
-No inferir que una empresa contrata directamente solo porque utiliza
-Ashby. El ATS es una herramienta de selección, no una garantía de
-modalidad contractual.
+Allow manual or signal-based classification:
 
-## 7. Puntuación de relevancia
+-   Product company
+-   SaaS
+-   Fintech
+-   AI company
+-   Startup
+-   Consulting
+-   Staffing / recruiting
+-   Unknown
 
-Calcular una puntuación de 0 a 100 como ayuda para ordenar, no como
-verdad absoluta.
+Do not infer that a company hires directly just because it uses Ashby.
+The ATS is a hiring tool, not a guarantee of the contract type.
 
-  Criterio                                          Puntos
-  ---------------------------------------------- ---------
-  Colombia explícitamente admitida                      30
-  Seniority compatible                                  15
-  Cargo relacionado con ML / AI / Data Science          20
-  Compensación dentro del objetivo                      15
-  Contratación directa / empresa de producto            10
-  Tecnologías relevantes para el perfil                 10
-  **Total**                                        **100**
+## 7. Relevance score
 
-Reglas: - No asignar puntos de elegibilidad confirmada a `Americas` sin
-países explícitos. - Una oferta `AMERICAS_UNVERIFIED` puede recibir
-puntos de relevancia, pero debe aparecer claramente como pendiente de
-confirmar. - No penalizar fuertemente una oferta que no publique
-salario. - Mostrar desglose de puntuación y razones. - Hacer pesos
-configurables en `config/settings.yaml`.
+> **MVP decision (2026-11-27):** no relevance score in the MVP. Results
+> are filtered by tags and sorted by publish date. This section is kept
+> as reference for a later version.
 
-## 8. Dashboard Streamlit
+Compute a 0–100 score as a sorting aid, not as absolute truth.
 
-Interfaz clara, rápida y orientada a explorar oportunidades.
+| Criterion | Points |
+|---|---:|
+| Colombia explicitly allowed | 30 |
+| Compatible seniority | 15 |
+| ML / AI / Data Science role | 20 |
+| Compensation within target | 15 |
+| Direct hire / product company | 10 |
+| Technologies relevant to the profile | 10 |
+| **Total** | **100** |
 
-### Página principal
+Rules:
 
-Mostrar métricas: - Total de empresas descubiertas. - Tableros
-consultados correctamente. - Vacantes obtenidas. - Vacantes
-relevantes. - Vacantes con Colombia confirmada. - Vacantes Americas
-pendientes de confirmar. - Vacantes nuevas desde la búsqueda anterior.
+-   Do not give confirmed-eligibility points to `Americas` without
+    explicit countries.
+-   An `AMERICAS_UNVERIFIED` job can get relevance points, but must be
+    clearly shown as pending confirmation.
+-   Do not penalize heavily a job that does not publish a salary.
+-   Show the score breakdown and reasons.
+-   Make the weights configurable in `config/settings.yaml`.
 
-Botones: - **Discover / Update companies**: actualizar directorio de
-empresas. - **Search for jobs**: consultar los tableros y procesar
-vacantes. - **Explore saved jobs**: navegar resultados almacenados sin
-hacer llamadas externas.
+## 8. Streamlit dashboard
 
-Mostrar progreso durante la consulta, cantidad procesada y errores. La
-búsqueda puede tardar; permitir cancelar de forma segura si es viable y
-conservar los resultados parciales.
+A clear, fast interface focused on exploring opportunities.
 
-### Filtros
+### Main page
 
--   Estado geográfico.
--   Título / familia de cargo.
+Show metrics:
+
+-   Total companies discovered.
+-   Boards fetched successfully.
+-   Jobs fetched.
+-   Relevant jobs.
+-   Jobs tagged Colombia.
+-   Jobs tagged Americas.
+-   New jobs since the previous search.
+
+Buttons:
+
+-   **Discover / Update companies**: update the company directory.
+-   **Search for jobs**: query the boards and process the jobs.
+-   **Explore saved jobs**: browse stored results without external
+    calls.
+
+Show progress during the search, the number processed and errors. The
+search can take a while; allow safe cancellation if feasible and keep
+partial results.
+
+### Filters
+
+-   Location tags.
+-   Title / job family.
 -   Seniority.
--   Empresa.
--   Tipo de empresa.
--   Tecnologías.
--   Salario mínimo/máximo.
--   Fecha de publicación.
--   Solo vacantes nuevas.
--   Solo vacantes no revisadas.
+-   Company.
+-   Company type.
+-   Technologies.
+-   Minimum/maximum salary.
+-   Publish date.
+-   New jobs only.
+-   Unreviewed jobs only.
 
-### Tabla de resultados
+### Results table
 
-Columnas sugeridas: - Score - Job title - Company - Location raw -
-Eligibility status - Seniority - Salary - Published date -
-Technologies - Job URL / Apply URL
+Suggested columns:
 
-Cada resultado debe permitir: - Abrir descripción o URL original. -
-Marcar como Saved. - Marcar como Applied. - Marcar como Not relevant. -
-Añadir notas personales. - Marcar elegibilidad como verificada
-manualmente y registrar la fuente/fecha de verificación.
+-   Job title
+-   Company
+-   Location raw
+-   Location tags
+-   Seniority
+-   Salary
+-   Published date
+-   Technologies
+-   Job URL / Apply URL
 
-No ocultar las vacantes de elegibilidad incierta: deben poder filtrarse
-y revisarse.
+Each result must allow:
 
-### Vistas
+-   Opening the description or the original URL.
+-   Marking as Saved.
+-   Marking as Applied.
+-   Marking as Not relevant.
+-   Adding personal notes.
+-   Marking eligibility as manually verified and recording the
+    verification source/date.
+
+Do not hide jobs with uncertain eligibility: they must be filterable
+and reviewable.
+
+### Views
 
 1.  Dashboard
 2.  Search results
@@ -403,11 +511,11 @@ y revisarse.
 4.  Companies
 5.  Search history / run details
 
-## 9. Persistencia y deduplicación
+## 9. Persistence and deduplication
 
-Usar SQLite para el MVP.
+Use SQLite for the MVP.
 
-Tablas sugeridas:
+Suggested tables:
 
 ### `companies`
 
@@ -425,7 +533,7 @@ Tablas sugeridas:
 
 -   `id`
 -   `company_id`
--   `ashby_job_id` (si está disponible)
+-   `ashby_job_id` (if available)
 -   `title`
 -   `location_raw`
 -   `secondary_locations_json`
@@ -443,19 +551,15 @@ Tablas sugeridas:
 -   `job_family`
 -   `seniority`
 -   `technologies_json`
--   `eligibility_status`
--   `eligibility_reason`
--   `eligible_countries_json`
--   `timezone_requirement`
--   `relevance_score`
+-   `location_tags_json`
 -   `first_seen_at`
 -   `last_seen_at`
 -   `last_fetched_at`
 -   `is_open`
 
-Crear una clave única estable para evitar duplicados. Preferir el ID de
-vacante de Ashby; si no existe, usar una combinación estable de company
-slug + job URL/título. No duplicar una vacante en cada ejecución.
+Create a stable unique key to avoid duplicates. Prefer the Ashby job ID;
+if it does not exist, use a stable combination of company slug + job
+URL/title. Do not duplicate a job on each run.
 
 ### `job_reviews`
 
@@ -478,16 +582,16 @@ slug + job URL/título. No duplicar una vacante en cada ejecución.
 -   `errors_count`
 -   `status`
 
-Mantener historial de ejecuciones manuales.
+Keep a history of manual runs.
 
-## 10. Estructura sugerida del repositorio
+## 10. Suggested repository structure
 
 ``` text
-remote-americas-job-radar/
+job-radar/
 ├── README.md
 ├── pyproject.toml
-├── requirements.txt
-├── .env.example
+├── uv.lock
+├── .python-version
 ├── .gitignore
 ├── config/
 │   ├── settings.yaml
@@ -512,11 +616,7 @@ remote-americas-job-radar/
 │       │   ├── location.py
 │       │   ├── job_title.py
 │       │   ├── seniority.py
-│       │   ├── salary.py
 │       │   └── technologies.py
-│       ├── scoring/
-│       │   ├── __init__.py
-│       │   └── relevance.py
 │       ├── storage/
 │       │   ├── __init__.py
 │       │   └── database.py
@@ -524,39 +624,40 @@ remote-americas-job-radar/
 ├── dashboard/
 │   ├── app.py
 │   └── pages/
-├── tests/
-│   ├── test_location_classifier.py
-│   ├── test_job_title_classifier.py
-│   ├── test_salary_parser.py
-│   ├── test_scoring.py
-│   └── test_ashby_parser.py
-└── scripts/
-    └── import_companies.py
+└── tests/
 ```
 
-Se puede ajustar la estructura si Claude Code encuentra una solución más
-sencilla, pero mantener separación entre discovery, collection,
-classification, scoring, storage y UI.
+The structure can be adjusted if Claude Code finds a simpler solution,
+but keep discovery, collection, classification, storage and UI
+separate.
 
-## 11. Stack tecnológico
+## 11. Technology stack
 
-Mantener el MVP local y sin infraestructura innecesaria:
+Keep the MVP local and free of unnecessary infrastructure:
 
-  Componente             Tecnología
-  ---------------------- ----------------------------------
-  Lenguaje               Python
-  HTTP client            `httpx`
-  Validación / schemas   Pydantic
-  Procesamiento          Pandas (solo donde aporte valor)
-  Configuración          YAML
-  Base de datos          SQLite
-  Dashboard              Streamlit
-  Testing                Pytest
-  Logging                logging estándar de Python
+| Component | Technology |
+|---|---|
+| Language | Python |
+| HTTP client | `httpx` |
+| Validation / schemas | Pydantic |
+| Processing | Pandas (only where it adds value) |
+| Configuration | YAML |
+| Database | SQLite |
+| Dashboard | Streamlit |
+| Testing | Pytest |
+| Logging | Python standard `logging` |
 
-No incluir inicialmente: - Airflow - Cron - APScheduler - Celery /
-workers - AWS / cloud deployment - PostgreSQL - MLflow - LLM APIs de
-pago - Scraping del HTML de cada oferta si Ashby API es suficiente
+Do not include at first:
+
+-   Airflow
+-   Cron
+-   APScheduler
+-   Celery / workers
+-   AWS / cloud deployment
+-   PostgreSQL
+-   MLflow
+-   Paid LLM APIs
+-   Scraping each posting's HTML if the Ashby API is enough
 
 ### 11.1 Implementation rules (decided 2026-11-27)
 
@@ -577,190 +678,180 @@ pago - Scraping del HTML de cada oferta si Ashby API es suficiente
 | Classification | Simple keyword filters from YAML (location, job family, seniority, technologies); no LLM, no precedence engine, no score in the MVP |
 | Company list | `https://deriverge.com/tools/data/ats/ashby.json` (CC BY 4.0), with CSV import as fallback |
 
-## 12. Requisitos no funcionales
+## 12. Non-functional requirements
 
--   Ejecución manual únicamente.
--   Sin tareas en background ni llamadas periódicas.
--   Respetar rate limits y evitar solicitudes agresivas.
--   Configurar timeouts y reintentos limitados con backoff.
--   Procesar empresas por lotes y mostrar progreso.
--   No detener toda la ejecución por un tablero inválido.
--   Registrar errores por empresa y permitir reintentar.
--   Guardar resultados parciales si se interrumpe la búsqueda.
--   No sobrescribir las notas ni el estado manual de una vacante al
-    actualizar datos.
--   No enviar solicitudes de aplicación automáticamente.
--   No enviar mensajes a recruiters automáticamente.
--   No almacenar credenciales ni datos personales innecesarios.
--   Mantener URLs originales y fuentes para auditar cada resultado.
+-   Manual execution only.
+-   No background tasks or periodic calls.
+-   Respect rate limits and avoid aggressive requests.
+-   Configure timeouts and limited retries with backoff.
+-   Process companies in batches and show progress.
+-   Do not stop the whole run because of one invalid board.
+-   Log errors per company and allow retrying.
+-   Save partial results if the search is interrupted.
+-   Do not overwrite a job's notes or manual status when updating data.
+-   Do not submit applications automatically.
+-   Do not send messages to recruiters automatically.
+-   Do not store credentials or unnecessary personal data.
+-   Keep original URLs and sources so every result can be audited.
 
-## 13. Testing: casos geográficos obligatorios
+## 13. Testing: required geographic cases
 
-Crear tests unitarios que aseguren, como mínimo:
+Create unit tests that make sure, at a minimum, that these location
+texts get the expected tags:
 
-  -----------------------------------------------------------------------------------
-  Texto de ubicación                              Resultado esperado
-  ----------------------------------------------- -----------------------------------
-  `Remote, Americas`                              `AMERICAS_UNVERIFIED`
+| Location text | Expected tags (at least) |
+|---|---|
+| `Remote, Americas` | Americas, Remote |
+| `Americas (US time zones)` | Americas, US time zones |
+| `Remote - LATAM` | LATAM, Remote |
+| `Remote - Colombia` | Colombia, Remote |
+| `Remote - Worldwide` | Worldwide, Remote |
+| `Remote - United States` | United States, Remote |
+| `Remote - US and Canada` | United States, Canada, Remote |
+| `Remote - Americas: Brazil, Mexico, Colombia` | Americas, Brazil, Mexico, Colombia, Remote |
+| `Remote (must overlap 4 hours with EST)` | US time zones, Remote |
+| `Remote` with no further detail | Remote |
 
-  `Americas (US time zones)`                      `US_TIMEZONE_REQUIRED` o estado
-                                                  combinado equivalente
+If the posting includes both a region and a time zone, store both. Do
+not force all the information into a single label.
 
-  `Remote - LATAM`                                `CONFIRMED_LATAM`
+## 14. Phased implementation strategy
 
-  `Remote - Colombia`                             `CONFIRMED_COLOMBIA`
+### Phase 1 — Extraction MVP
 
-  `Remote - Worldwide`                            `WORLDWIDE_UNVERIFIED`
+1.  Create the Python project and virtual environment.
+2.  Implement the HTTP client for Ashby.
+3.  Test with 5–10 known companies.
+4.  Validate the real response schema.
+5.  Implement import/discovery of the Deriverge directory.
+6.  Query companies in batches.
+7.  Persist companies and jobs in SQLite.
 
-  `Remote - United States`                        `US_ONLY`
+**Acceptance criterion:** fetch and save real jobs from a set of
+companies, with original links and without duplicates.
 
-  `Remote - US and Canada`                        `NORTH_AMERICA_ONLY`
+### Phase 2 — Filters / tagging
 
-  `Remote - Americas: Brazil, Mexico, Colombia`   `CONFIRMED_COLOMBIA`
+1.  Implement location tags.
+2.  Implement title, job family and seniority.
+3.  Extract technologies.
+4.  Store salary fields when available.
+5.  Add unit tests.
 
-  `Remote (must overlap 4 hours with EST)`        `US_TIMEZONE_REQUIRED`
+**Acceptance criterion:** tag the geographic cases in section 13
+correctly and show which keyword produced each tag.
 
-  `Remote` sin más detalle                        `NOT_REMOTE_OR_UNCLEAR` o estado
-                                                  remoto no especificado
-  -----------------------------------------------------------------------------------
+### Phase 3 — Dashboard
 
-Si la oferta incluye tanto región como horario, almacenar ambos
-atributos. No forzar toda la información en una sola etiqueta.
+1.  Build the Streamlit interface.
+2.  Implement the manual buttons.
+3.  Show progress and errors.
+4.  Add filters and the table.
+5.  Implement Saved / Applied / Not relevant and notes.
+6.  Build the companies and runs views.
 
-## 14. Estrategia de implementación por fases
+**Acceptance criterion:** the user can run a search, explore results,
+filter and open postings from the browser.
 
-### Fase 1 --- MVP de extracción
+### Phase 4 — Scale and quality
 
-1.  Crear proyecto Python y entorno virtual.
-2.  Implementar cliente HTTP para Ashby.
-3.  Probar con 5--10 empresas conocidas.
-4.  Validar el esquema real de respuesta.
-5.  Implementar importación/descubrimiento del directorio Deriverge.
-6.  Consultar empresas por lotes.
-7.  Persistir empresas y vacantes en SQLite.
+1.  Expand to all available boards.
+2.  Measure success rate per company.
+3.  Improve error handling and retries.
+4.  Detect new and closed jobs.
+5.  Improve compensation extraction.
+6.  Optimize queries and performance.
 
-**Criterio de aceptación:** obtener y guardar vacantes reales de un
-conjunto de empresas, con enlaces originales y sin duplicados.
+**Acceptance criterion:** a full run does not crash on isolated errors
+and produces a coverage and quality summary.
 
-### Fase 2 --- Clasificadores
+## 15. Example companies and jobs for testing
 
-1.  Implementar ubicación y elegibilidad.
-2.  Implementar título, familia de cargo y seniority.
-3.  Extraer tecnologías.
-4.  Parsear salarios cuando sea posible.
-5.  Implementar puntuación explicable.
-6.  Añadir tests unitarios.
+Use these as test seeds, not as a guarantee that the jobs are still
+open:
 
-**Criterio de aceptación:** clasificar correctamente los casos
-geográficos de la sección 13 y explicar por qué cada vacante recibió su
-etiqueta.
-
-### Fase 3 --- Dashboard
-
-1.  Crear interfaz Streamlit.
-2.  Implementar botones manuales.
-3.  Mostrar progreso y errores.
-4.  Añadir filtros y tabla.
-5.  Implementar Saved / Applied / Not relevant y notas.
-6.  Crear vista de empresas y ejecuciones.
-
-**Criterio de aceptación:** el usuario puede ejecutar una búsqueda,
-explorar resultados, filtrar y abrir ofertas desde el navegador.
-
-### Fase 4 --- Escalado y calidad
-
-1.  Ampliar a todos los tableros disponibles.
-2.  Medir tasa de éxito por empresa.
-3.  Mejorar manejo de errores y reintentos.
-4.  Detectar vacantes nuevas y vacantes cerradas.
-5.  Mejorar extracción de compensación.
-6.  Optimizar consultas y rendimiento.
-
-**Criterio de aceptación:** una ejecución completa no se cae por errores
-aislados y produce un resumen de cobertura y calidad.
-
-## 15. Empresas y ofertas de ejemplo para pruebas
-
-Usar estos casos como semillas de prueba, no como garantía de que las
-vacantes sigan abiertas:
-
--   Monte Carlo --- Applied AI Engineer, Remote Americas:
+-   Monte Carlo — Applied AI Engineer, Remote Americas:
     https://jobs.ashbyhq.com/montecarlodata/bee6315c-3bc5-49b8-a6c0-1c36b3b59de6
--   RevenueCat --- Senior Data Scientist, Product:
+-   RevenueCat — Senior Data Scientist, Product:
     https://jobs.ashbyhq.com/revenuecat/22cccdd0-817d-460f-9f9d-a3d0ab3e6e2b
--   Nous Research --- Machine Learning Engineer, Evals:
+-   Nous Research — Machine Learning Engineer, Evals:
     https://jobs.ashbyhq.com/nousresearch/1e647dc1-e69c-4764-8a02-7244b8faee0b
--   Nous Research --- Data Engineer:
+-   Nous Research — Data Engineer:
     https://jobs.ashbyhq.com/nousresearch/170e061a-5df1-420c-84df-c2d20ef93dbd
 
-Otras empresas mencionadas durante la investigación y útiles para
-comprobar tableros: - Shopify - RevenueCat - Monte Carlo - Nous
-Research - Alpaca - Mimica - Tilt Finance
+Other companies mentioned during the research that are useful for
+testing boards:
 
-Verificar siempre la disponibilidad actual y las condiciones geográficas
-en la página oficial antes de postularse.
+-   Shopify
+-   RevenueCat
+-   Monte Carlo
+-   Nous Research
+-   Alpaca
+-   Mimica
+-   Tilt Finance
 
-## 16. Instrucciones para Claude Code
+Always check current availability and geographic conditions on the
+official page before applying.
 
-Construir el proyecto de forma incremental. Antes de escribir mucho
-código:
+## 16. Instructions for Claude Code
 
-1.  Inspeccionar las fuentes y confirmar cómo se obtiene el directorio
-    de Deriverge.
-2.  Consultar la documentación vigente de Ashby Public Job Posting API.
-3.  Hacer una prueba real con 2--3 tableros conocidos.
-4.  Mostrar ejemplos de JSON recibidos y definir los modelos Pydantic.
-5.  Proponer un plan corto de implementación y comenzar por la Fase 1.
+Build the project incrementally. Before writing a lot of code:
 
-Principios de implementación: - Código modular, tipado y testeable. -
-Funciones pequeñas y responsabilidades claras. - Configuración fuera del
-código. - Tests para lógica de clasificación. - Logging útil para
-diagnosticar fallos. - No inventar campos de la API: inspeccionar
-respuestas reales. - No asumir que Deriverge ofrece una API estable:
-inspeccionar la página y respetar sus condiciones de uso. - No ejecutar
-búsquedas de miles de empresas sin probar primero una muestra pequeña. -
-No introducir dependencias o servicios que no sean necesarios para el
-MVP.
+1.  Inspect the sources and confirm how the Deriverge directory is
+    obtained.
+2.  Check the current Ashby Public Job Posting API documentation.
+3.  Run a real test with 2–3 known boards.
+4.  Show examples of the JSON received and define the Pydantic models.
+5.  Propose a short implementation plan and start with Phase 1.
 
-### Comandos esperados al terminar
+Implementation principles:
 
-Instalación (el proyecto puede usar `pip` o `uv`, elegir uno y
-documentarlo):
+-   Modular, typed and testable code.
+-   Small functions with clear responsibilities.
+-   Configuration outside the code.
+-   Tests for the tagging logic.
+-   Useful logging to diagnose failures.
+-   Do not invent API fields: inspect real responses.
+-   Do not assume Deriverge offers a stable API: inspect the page and
+    respect its terms of use.
+-   Do not run searches over thousands of companies without first
+    testing a small sample.
+-   Do not add dependencies or services that are not needed for the
+    MVP.
+
+### Expected commands when finished
+
+Install:
 
 ``` bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+uv sync
 ```
 
-Ejecutar la aplicación:
+Run the application:
 
 ``` bash
-streamlit run dashboard/app.py
+uv run streamlit run dashboard/app.py
 ```
 
-La aplicación debe abrirse localmente en el navegador. Toda recolección
-debe ocurrir únicamente cuando el usuario presione el botón
-correspondiente.
+The application must open locally in the browser. All collection must
+happen only when the user presses the corresponding button.
 
 ------------------------------------------------------------------------
 
-## 17. Definición de éxito
+## 17. Definition of success
 
-El MVP será útil si permite:
+The MVP will be useful if it makes it possible to:
 
--   Descubrir un universo amplio de empresas que usan Ashby.
--   Obtener vacantes directamente de sus tableros públicos.
--   Encontrar ofertas `Americas`, `LATAM`, `Worldwide` y con requisito
-    de `US time zones`.
--   Distinguir oportunidades confirmadas para Colombia de las que
-    requieren verificación.
--   Identificar cargos Senior de ML, AI y Data Science.
--   Extraer tecnologías y compensación cuando estén publicadas.
--   Guardar y comparar resultados entre ejecuciones manuales.
--   Aplicar directamente en el portal oficial de cada empresa.
+-   Discover a broad set of companies that use Ashby.
+-   Fetch jobs directly from their public boards.
+-   Find `Americas`, `LATAM`, `Worldwide` and `US time zones` jobs.
+-   Tell jobs that name Colombia apart from those that need
+    verification.
+-   Identify Senior ML, AI and Data Science roles.
+-   Extract technologies and compensation when published.
+-   Save and compare results across manual runs.
+-   Apply directly on each company's official site.
 
-**Principio rector del proyecto:** encontrar empresas y oportunidades de
-contratación directa que estén abiertas a profesionales ubicados en
-Colombia, sin limitar la búsqueda a LinkedIn ni confundir "remote" con
-"remote from anywhere".
+**Guiding principle:** find companies and direct-hire opportunities
+open to professionals based in Colombia, without limiting the search to
+LinkedIn and without confusing "remote" with "remote from anywhere".

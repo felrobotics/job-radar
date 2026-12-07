@@ -1,0 +1,21 @@
+# Job Radar settings. Paths are relative to the project root.
+
+database_path: data/job_radar.db
+
+directory:
+  # Deriverge list of companies using Ashby (CC BY 4.0).
+  url: https://deriverge.com/tools/data/ats/ashby.json
+  source_name: deriverge
+
+ashby:
+  board_url: https://api.ashbyhq.com/posting-api/job-board/{slug}?includeCompensation=true
+  # Skip companies whose directory entry reports 0 open jobs.
+  skip_companies_without_jobs: true
+
+http:
+  timeout_seconds: 20
+  max_retries: 3
+  backoff_seconds: 1.0
+  # Number of boards fetched at the same time. Keep it low to be polite.
+  concurrency: 4
+  user_agent: job-radar/0.1 (personal job search tool)
