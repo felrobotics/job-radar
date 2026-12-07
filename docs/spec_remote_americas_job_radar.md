@@ -428,6 +428,9 @@ do not publish a salary.
 
 ### Company / hiring type
 
+> **MVP decision (2026-12-07):** postponed; see
+> `docs/future-improvements.md`.
+
 Allow manual or signal-based classification:
 
 -   Product company
@@ -471,6 +474,13 @@ Rules:
 -   Make the weights configurable in `config/settings.yaml`.
 
 ## 8. Streamlit dashboard
+
+> **MVP decision (2026-12-07):** the dashboard **only explores** stored
+> data and records reviews; it makes no network calls. Collection runs
+> from the terminal (`just discover`, `just search`, `just retry`,
+> `just retag`), and the dashboard has a "Reload data" button. The
+> minimum-salary filter applies to USD salaries only. Job details open
+> in a panel below the results table. No company-type filter yet.
 
 A clear, fast interface focused on exploring opportunities.
 

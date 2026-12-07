@@ -101,6 +101,7 @@ CREATE TABLE IF NOT EXISTS job_reviews (
     notes TEXT,
     manual_country_confirmation TEXT,
     manual_verification_source TEXT,
+    manual_verified_at TEXT,
     updated_at TEXT NOT NULL
 );
 
@@ -167,6 +168,9 @@ ADDED_JOB_COLUMNS = (
 )
 # Replaced by job_families_json and levels_json (a job can have several).
 REMOVED_JOB_COLUMNS = ("job_family", "seniority")
+ADDED_REVIEW_COLUMNS = (("manual_verified_at", "TEXT"),)
+
+REVIEW_STATUSES = ("REVIEW", "SAVED", "APPLIED", "REJECTED", "NOT_RELEVANT")
 
 NOT_FOUND = 404
 
@@ -214,6 +218,10 @@ class Database:
             for name in REMOVED_JOB_COLUMNS:
                 if name in columns:
                     self.conn.execute(f"ALTER TABLE jobs DROP COLUMN {name}")
+            review_columns = {row[1] for row in self.conn.execute("PRAGMA table_info(job_reviews)")}
+            for name, definition in ADDED_REVIEW_COLUMNS:
+                if review_columns and name not in review_columns:
+                    self.conn.execute(f"ALTER TABLE job_reviews ADD COLUMN {name} {definition}")
 
     def close(self) -> None:
         self.conn.close()
@@ -492,6 +500,135 @@ class Database:
     def count_data_jobs(self) -> int:
         sql = "SELECT COUNT(*) FROM jobs WHERE is_open = 1 AND is_data_job = 1"
         return int(self.conn.execute(sql).fetchone()[0])
+
+    # --- dashboard reads ----------------------------------------------------
+
+    def list_jobs(self) -> list[dict[str, Any]]:
+        """Every job (open and closed) for the results table; no description."""
+        rows = self.conn.execute(
+            """
+            SELECT j.id, j.title, c.name AS company, c.ashby_slug, j.location_raw,
+                j.workplace_type_raw, j.location_tags_json, j.job_families_json,
+                j.is_data_job, j.levels_json, j.technologies_json, j.tech_groups_json,
+                j.salary_raw, j.salary_currency, j.salary_period, j.salary_min_monthly,
+                j.salary_max_monthly, j.salary_unparsed, j.published_at, j.first_seen_at,
+                j.first_seen_run_id, j.is_open, j.job_url, j.apply_url
+            FROM jobs j JOIN companies c ON c.id = j.company_id
+            """
+        )
+        return [dict(r) for r in rows]
+
+    def get_job(self, job_id: int) -> dict[str, Any] | None:
+        """One job with every column, plus its company name and board URL."""
+        row = self.conn.execute(
+            """
+            SELECT j.*, c.name AS company, c.careers_url
+            FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = ?
+            """,
+            (job_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def latest_run(self) -> dict[str, Any] | None:
+        row = self.conn.execute("SELECT * FROM search_runs ORDER BY id DESC LIMIT 1").fetchone()
+        return dict(row) if row else None
+
+    def count_companies_fetched_ok(self) -> int:
+        sql = "SELECT COUNT(*) FROM companies WHERE last_fetch_ok = 1"
+        return int(self.conn.execute(sql).fetchone()[0])
+
+    def list_companies(self) -> list[dict[str, Any]]:
+        """Companies with their stored open / data job counts and last fetch result."""
+        rows = self.conn.execute(
+            """
+            SELECT c.id, c.name, c.ashby_slug, c.careers_url, c.website, c.country,
+                c.source, c.open_jobs_reported, c.active, c.last_checked_at,
+                c.last_fetch_ok, c.last_fetch_error,
+                COUNT(j.id) FILTER (WHERE j.is_open = 1) AS open_jobs,
+                COUNT(j.id) FILTER (WHERE j.is_open = 1 AND j.is_data_job = 1) AS data_jobs
+            FROM companies c LEFT JOIN jobs j ON j.company_id = c.id
+            GROUP BY c.id
+            """
+        )
+        return [dict(r) for r in rows]
+
+    def list_runs(self) -> list[dict[str, Any]]:
+        rows = self.conn.execute("SELECT * FROM search_runs ORDER BY id DESC")
+        return [dict(r) for r in rows]
+
+    def run_errors(self, run_id: int) -> list[dict[str, Any]]:
+        """Boards that failed in a run, with the error."""
+        rows = self.conn.execute(
+            """
+            SELECT c.name AS company, c.ashby_slug, f.status_code, f.error, f.fetched_at
+            FROM company_fetches f JOIN companies c ON c.id = f.company_id
+            WHERE f.run_id = ? AND f.ok = 0 ORDER BY c.name
+            """,
+            (run_id,),
+        )
+        return [dict(r) for r in rows]
+
+    # --- reviews ------------------------------------------------------------
+
+    def list_reviews(self) -> list[dict[str, Any]]:
+        """Every review with its job's title, company and links."""
+        rows = self.conn.execute(
+            """
+            SELECT r.*, j.title, c.name AS company, j.location_raw, j.is_open,
+                j.job_url, j.apply_url
+            FROM job_reviews r JOIN jobs j ON j.id = r.job_id
+            JOIN companies c ON c.id = j.company_id
+            ORDER BY r.updated_at DESC
+            """
+        )
+        return [dict(r) for r in rows]
+
+    def get_review(self, job_id: int) -> dict[str, Any] | None:
+        row = self.conn.execute("SELECT * FROM job_reviews WHERE job_id = ?", (job_id,))
+        found = row.fetchone()
+        return dict(found) if found else None
+
+    def save_review(
+        self,
+        job_id: int,
+        *,
+        status: str,
+        notes: str | None = None,
+        manual_country_confirmation: str | None = None,
+        manual_verification_source: str | None = None,
+        manual_verified_at: str | None = None,
+    ) -> None:
+        """Create or replace the user's review of a job."""
+        if status not in REVIEW_STATUSES:
+            raise ValueError(f"Unknown review status: {status}")
+        with self.conn:
+            self.conn.execute(
+                """
+                INSERT INTO job_reviews (job_id, status, notes, manual_country_confirmation,
+                    manual_verification_source, manual_verified_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (job_id) DO UPDATE SET
+                    status = excluded.status,
+                    notes = excluded.notes,
+                    manual_country_confirmation = excluded.manual_country_confirmation,
+                    manual_verification_source = excluded.manual_verification_source,
+                    manual_verified_at = excluded.manual_verified_at,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    job_id,
+                    status,
+                    notes or None,
+                    manual_country_confirmation or None,
+                    manual_verification_source or None,
+                    manual_verified_at or None,
+                    utc_now(),
+                ),
+            )
+
+    def delete_review(self, job_id: int) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM job_reviews WHERE job_id = ?", (job_id,))
 
 
 def _job_values(job: Job) -> tuple[Any, ...]:

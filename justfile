@@ -20,6 +20,10 @@ search *args:
 retry:
     job-radar search --retry-failed
 
+# Open the dashboard in the browser (explores stored data; no network calls)
+dashboard:
+    streamlit run dashboard/app.py
+
 # Re-tag stored jobs after editing the keyword files in config/ (no network)
 retag:
     job-radar retag

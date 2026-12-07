@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import yaml
@@ -9,6 +10,8 @@ from pydantic import BaseModel
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = PROJECT_ROOT / "config"
+# Overrides `database_path` (used by tests).
+DATABASE_ENV_VAR = "JOB_RADAR_DATABASE"
 
 
 class DirectorySettings(BaseModel):
@@ -36,7 +39,8 @@ class Settings(BaseModel):
     http: HttpSettings = HttpSettings()
 
     def resolved_database_path(self) -> Path:
-        path = self.database_path
+        override = os.environ.get(DATABASE_ENV_VAR)
+        path = Path(override) if override else self.database_path
         return path if path.is_absolute() else PROJECT_ROOT / path
 
 

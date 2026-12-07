@@ -184,3 +184,38 @@ def test_old_database_is_migrated(tmp_path: Path) -> None:
         assert {"job_families_json", "levels_json", "salary_min_monthly"} <= columns
         assert not {"job_family", "seniority"} & columns
         assert migrated.conn.execute("SELECT title FROM jobs").fetchone()[0] == "Data Engineer"
+
+
+def test_reviews_save_update_list_and_delete(db: Database) -> None:
+    db.upsert_companies([company("acme")])
+    run_search(
+        db,
+        FakeCollector({"acme": BoardResult("acme", [job("1")])}),
+        db.companies_to_search(),
+        concurrency=1,
+    )
+    job_id = db.list_jobs()[0]["id"]
+
+    db.save_review(job_id, status="SAVED", notes="looks good")
+    db.save_review(
+        job_id,
+        status="APPLIED",
+        notes="applied",
+        manual_country_confirmation="COLOMBIA_CONFIRMED",
+        manual_verification_source="posting",
+        manual_verified_at="2026-12-07",
+    )
+    review = db.get_review(job_id)
+    assert review is not None
+    assert (review["status"], review["notes"], review["manual_verified_at"]) == (
+        "APPLIED",
+        "applied",
+        "2026-12-07",
+    )
+    assert [r["title"] for r in db.list_reviews()] == ["ML Engineer"]
+
+    with pytest.raises(ValueError, match="Unknown review status"):
+        db.save_review(job_id, status="MAYBE")
+
+    db.delete_review(job_id)
+    assert db.get_review(job_id) is None

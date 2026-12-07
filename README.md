@@ -26,6 +26,7 @@ just discover            # update the company list
 just search --limit 30   # any `job-radar search` options work
 just retry               # only boards that failed last time
 just retag               # re-tag stored jobs after editing config/*.yaml
+just dashboard           # open the dashboard in the browser
 just status              # counts and the latest 10 runs
 just check               # lint, format check, type check and tests
 just reset-db            # delete the local database (asks first)
@@ -53,6 +54,34 @@ they are added as manual companies.
 
 Data is stored in `data/job_radar.db` (SQLite, git-ignored). Settings are in
 `config/settings.yaml`.
+
+## Dashboard
+
+```bash
+just dashboard     # or: streamlit run dashboard/app.py
+```
+
+Opens at http://localhost:8501. The dashboard only **explores** what is stored and
+records your reviews; it never downloads anything. Collect data in the terminal
+(`just discover`, `just search`, `just retry`, `just retag`). A new search is picked
+up automatically; after `just retag`, press **Reload data** in the sidebar.
+
+| Page | What it shows |
+|---|---|
+| Home | Totals (companies, boards OK, open jobs, data jobs, Colombia / LATAM / Americas tags, new data jobs) and tag counts |
+| Jobs | Filters in the sidebar and the results table, newest first. Click a row to open the job's details below: links, original location text, why it has each tag, salary, description and your review |
+| My jobs | Jobs you reviewed, by status (Reviewing, Saved, Applied, Rejected, Not relevant), with your notes |
+| Companies | Every board, its open and data job counts, and its last fetch result |
+| Runs | Search history and the boards that failed in each run |
+
+Filters on the Jobs page (defaults in brackets): data jobs only [on], title text, job
+family, location tags (any of the chosen tags), level (including "No level in
+title"), technology group, company, minimum monthly salary in USD [off; when set,
+jobs without a USD salary are hidden], published date, new in last search, not
+reviewed yet, hide Rejected and Not relevant [on], include closed jobs [off].
+
+A review stores a status, notes, and whether you confirmed the job is open to
+Colombia, with where and when you checked. New searches never change your reviews.
 
 ## Tags
 
