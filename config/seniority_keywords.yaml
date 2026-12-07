@@ -1,0 +1,11 @@
+# Level tags: level -> phrases searched in the job title only.
+#
+# A title can get several levels ("Senior/Lead ML Engineer" -> Senior, Lead).
+# A title with none of these words gets no level ("No level in title" in the
+# dashboard). Levels are never guessed from years of experience.
+
+Intern/Junior: [intern, internship, junior, jr, entry level, new grad, graduate]
+Senior: [senior, sr]
+Staff/Principal: [staff, principal, distinguished, fellow]
+Lead: [lead, tech lead, team lead]
+Manager/Director/Head: [manager, director, head of, VP, vice president, chief]

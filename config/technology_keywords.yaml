@@ -1,0 +1,58 @@
+# Technologies: group -> list of technologies searched in the job title and description.
+#
+# Each item is either a name ("PyTorch") or a name with extra phrases that also
+# count as that technology ("LLM: [large language model]").
+# Each job stores the technologies it mentions and their groups.
+# Same matching rules as location_keywords.yaml.
+
+Programming:
+  - Python
+  - SQL
+
+ML:
+  - PyTorch
+  - TensorFlow
+  - scikit-learn: [sklearn, scikit learn]
+  - XGBoost
+  - LightGBM
+
+MLOps:
+  - MLflow
+  - Airflow
+  - Kubeflow
+  - Feast
+  - SageMaker
+  - Model monitoring
+  - Model serving
+  - Feature store
+
+AI:
+  - LLM: [large language model]
+  - RAG: [retrieval augmented generation, retrieval-augmented generation]
+  - Embeddings
+  - Vector database: [vector db, vector store]
+  - Fine-tuning: [fine tuning, finetuning]
+  - LLM-as-a-judge: [LLM as a judge]
+  - LangChain
+  - LlamaIndex
+  - LangGraph
+  - CrewAI
+  - Amazon Bedrock: [AWS Bedrock]
+  - Agentic
+  - AI agents
+  - Multi-agent
+  - MCP: [Model Context Protocol]
+
+Data:
+  - Spark: [PySpark]
+  - Databricks
+  - Snowflake
+  - dbt
+  - Kafka
+  - BigQuery
+  - Redshift
+
+Cloud:
+  - AWS
+  - GCP: [Google Cloud]
+  - Azure

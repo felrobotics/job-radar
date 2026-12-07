@@ -100,3 +100,22 @@ class Job(BaseModel):
     salary_max: float | None = None
     salary_currency: str | None = None
     salary_period: str | None = None
+
+
+class JobTags(BaseModel):
+    """Keyword tags computed from a job (see config/*_keywords.yaml and job_titles.yaml)."""
+
+    location_tags: list[str] = Field(default_factory=list)
+    job_families: list[str] = Field(default_factory=list)
+    levels: list[str] = Field(default_factory=list)
+    technologies: list[str] = Field(default_factory=list)
+    tech_groups: list[str] = Field(default_factory=list)
+    # category -> tag -> what produced it (the matched text, or "workplace type: Remote")
+    evidence: dict[str, dict[str, str]] = Field(default_factory=dict)
+    salary_min_monthly: float | None = None
+    salary_max_monthly: float | None = None
+    salary_unparsed: bool = False
+
+    @property
+    def is_data_job(self) -> bool:
+        return bool(self.job_families)

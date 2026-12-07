@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 
 from job_radar.config import load_settings
-from job_radar.pipeline import SearchProgress, discover_companies, search_jobs
+from job_radar.pipeline import SearchProgress, discover_companies, retag_jobs, search_jobs
 from job_radar.storage.database import Database
 
 
@@ -19,6 +19,18 @@ def _print_progress(p: SearchProgress) -> None:
         end="",
         flush=True,
     )
+
+
+def _print_tag_summary(db: Database) -> None:
+    print(f"Open data jobs: {db.count_data_jobs()} of {db.count_jobs()}")
+    for title, column in [
+        ("Job families", "job_families_json"),
+        ("Location tags", "location_tags_json"),
+        ("Levels", "levels_json"),
+        ("Technology groups", "tech_groups_json"),
+    ]:
+        counts = ", ".join(f"{tag} {n}" for tag, n in db.tag_counts(column))
+        print(f"  {title} (data jobs): {counts or '-'}")
 
 
 def _print_table(headers: list[str], rows: list[list[str]], right: set[int]) -> None:
@@ -48,7 +60,7 @@ def _print_status(db: Database) -> None:
     open_jobs = db.count_jobs()
     print(
         f"Jobs: {total:,} ({open_jobs:,} open, {total - open_jobs:,} closed)  "
-        f"Companies: {db.count_companies():,}"
+        f"Data jobs: {db.count_data_jobs():,}  Companies: {db.count_companies():,}"
     )
     print("Latest 10 runs (newest last):")
     rows = [
@@ -81,6 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--company", nargs="+", metavar="SLUG", help="only these board slugs")
     search.add_argument("--retry-failed", action="store_true", help="only boards that failed")
 
+    sub.add_parser("retag", help="re-tag stored jobs after editing config/*.yaml (no network)")
     sub.add_parser("status", help="show counts and the latest 10 runs")
     return parser
 
@@ -113,6 +126,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"{p.failed} failed, {p.jobs_fetched} jobs, {p.new_jobs} new, "
                 f"{p.closed_jobs} closed"
             )
+        elif args.command == "retag":
+            print(f"Re-tagged {retag_jobs(db)} jobs.")
+            _print_tag_summary(db)
         else:
             _print_status(db)
     return 0

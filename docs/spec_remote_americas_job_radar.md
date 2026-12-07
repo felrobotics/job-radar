@@ -218,6 +218,13 @@ in the first version**.
 
 ## 4. Job profiles to detect
 
+> **MVP decision (2026-12-07):** job families are keyword lists matched
+> on the title (`config/job_titles.yaml`): ML / Applied Science, AI,
+> Data Science, Data Engineering and a new **Analytics / BI** family
+> (Data Analyst, BI Engineer, Analytics Engineer, Product Analyst…). A
+> job matching any family is a **data job**. Every job is stored; the
+> dashboard shows only data jobs by default, with a switch to show all.
+
 Include synonyms and title variants. Matching must be flexible and
 configurable through YAML.
 
@@ -328,6 +335,12 @@ confirmation of country eligibility.
 Do not treat a posting as confirmed for Colombia just because it
 mentions Americas, US time zones, North America, or is remote.
 
+> **MVP decision (2026-12-07):** the Remote, Hybrid and On-site tags
+> come from the location text **or** Ashby's workplace type (or
+> `isRemote` when the workplace type is missing), because the location
+> text often omits "remote" (e.g. location "Colombia", workplace type
+> Remote). Explained in the README.
+
 ### 5.3 Keep the evidence
 
 For each job store:
@@ -343,6 +356,13 @@ them.
 
 ### Seniority
 
+> **MVP decision (2026-12-07):** seniority is a set of optional **level
+> tags** read from the title only: Intern/Junior, Senior,
+> Staff/Principal, Lead, Manager/Director/Head. A title can have several
+> or none; no "Mid-level" or "Unknown" is guessed. The dashboard filters
+> by level (including "No level in title") and shows every level by
+> default.
+
 Classify as:
 
 -   Intern / Junior
@@ -356,6 +376,13 @@ Do not infer seniority only from years of experience if the title does
 not say it. The description can add extra evidence.
 
 ### Technologies and skills
+
+> **MVP decision (2026-12-07):** technologies are listed under groups in
+> `config/technology_keywords.yaml` (Programming, ML, MLOps, AI, Data,
+> Cloud). The AI group includes LLM/RAG tools and agent technologies
+> (agentic, AI agents, multi-agent, LangGraph, CrewAI, MCP, Amazon
+> Bedrock). Each job stores its technologies and their groups; filtering
+> by group is enough for the MVP.
 
 Extract mentions from a configurable list, including:
 
@@ -376,6 +403,13 @@ Store the matches as a normalized list and keep the original
 description.
 
 ### Salary
+
+> **MVP decision (2026-12-07):** the published salary is kept as is, and
+> `salary_min_monthly` / `salary_max_monthly` give it per month in the
+> same currency (yearly ÷ 12, hourly × 2080/12…). The dashboard's minimum
+> salary filter uses the monthly minimum, is off by default, and when
+> set hides jobs without a salary. One-time amounts and salaries without
+> a currency are marked `salary_unparsed`. No currency conversion.
 
 When compensation is present:
 

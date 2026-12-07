@@ -25,6 +25,7 @@ source .venv/bin/activate
 just discover            # update the company list
 just search --limit 30   # any `job-radar search` options work
 just retry               # only boards that failed last time
+just retag               # re-tag stored jobs after editing config/*.yaml
 just status              # counts and the latest 10 runs
 just check               # lint, format check, type check and tests
 just reset-db            # delete the local database (asks first)
@@ -42,6 +43,7 @@ job-radar search --limit 30            # fetch the 30 biggest boards (test run)
 job-radar search                       # fetch every board
 job-radar search --company nousresearch revenuecat  # specific boards
 job-radar search --retry-failed        # only boards that failed last time
+job-radar retag                        # re-tag stored jobs (no network)
 job-radar status                       # counts and the latest 10 runs
 ```
 
@@ -51,6 +53,74 @@ they are added as manual companies.
 
 Data is stored in `data/job_radar.db` (SQLite, git-ignored). Settings are in
 `config/settings.yaml`.
+
+## Tags
+
+Every job is tagged with plain keyword lists, so you can filter by them. Tags are
+added during `search`. After editing a keyword file, run `just retag` to re-tag
+every stored job in a few seconds, without downloading anything.
+
+| Tags | Read from | Keyword file |
+|---|---|---|
+| Location (Americas, LATAM, Colombia, US time zones, Remote…) | location and secondary locations | `config/location_keywords.yaml` |
+| Job family (ML / Applied Science, AI, Data Science, Data Engineering, Analytics / BI) | title | `config/job_titles.yaml` |
+| Level (Intern/Junior, Senior, Staff/Principal, Lead, Manager/Director/Head) | title | `config/seniority_keywords.yaml` |
+| Technologies and their groups (AI, MLOps, Data, Cloud…) | title and description | `config/technology_keywords.yaml` |
+
+Matching rules:
+- Case is ignored and only whole words match: `EST` does not match "West" or "Estonia".
+- Spaces and hyphens are interchangeable ("time zone" = "time-zone" = "timezone"),
+  and a phrase also matches its plural, so write phrases in singular.
+- A job gets every tag that matches; tags never cancel each other. "Americas" does
+  not mean "LATAM", and "US time zones" is a working-hours condition, not a country.
+- Every tag records the text that produced it (column `tag_evidence_json`), and the
+  original location text is always kept (`location_raw`), so each tag can be checked.
+
+A job is a **data job** when its title matches at least one job family. All jobs are
+stored; non-data jobs are only hidden by default.
+
+A **level** is only tagged when the title says it. A title can have several
+("Senior/Lead ML Engineer" is Senior and Lead), and a plain "Data Scientist" has none.
+
+### The Remote tag (and Hybrid, On-site)
+
+Ashby gives each job two separate pieces of information:
+
+- the **location text**, written by the company: `"Colombia"`, `"Remote, Americas"`,
+  `"San Francisco"`…
+- the **workplace type**, picked from a fixed list: `Remote`, `Hybrid` or `OnSite`.
+
+The location text often does not say "remote" even when the job is remote: a job
+with location `"Colombia"` and workplace type `Remote` means "remote, from Colombia".
+Reading only the text, it would be tagged Colombia but not Remote, and a Remote filter
+would wrongly hide it. When this was checked, 3,808 jobs had workplace type Remote but
+only 1,232 said "remote" in their location text.
+
+So a job is tagged:
+
+- **Remote** if the location text says remote (or "fully remote", "work from home"…)
+  **or** the workplace type is `Remote`. If the workplace type is missing, Ashby's
+  `isRemote` flag is used instead.
+- **Hybrid** if the text says hybrid or the workplace type is `Hybrid`.
+- **On-site** if the text says on-site/onsite/in office or the workplace type is `OnSite`.
+
+The evidence says where each one came from: the matched text, or
+`workplace type: Remote`. Remote only says where you work from; it says nothing about
+which countries are eligible. Check the location tags and the original text for that.
+
+### Salary
+
+The original salary is kept as published (`salary_raw`, `salary_min`, `salary_max`,
+`salary_currency`, `salary_period`). Two extra columns give it per month, in the
+**same currency** (no currency conversion):
+
+- `salary_min_monthly`, `salary_max_monthly`: yearly ÷ 12, monthly as is,
+  weekly × 52/12, daily × 260/12, hourly × 2080/12 (40 hours a week).
+- `salary_unparsed` = 1 when a salary was published but cannot be turned into a
+  monthly amount (no currency, or a one-time amount like "$75 once").
+
+Jobs without a salary have empty monthly columns. The dashboard's minimum salary
+filter is off by default, so they show up until you set a minimum.
 
 ## Development
 

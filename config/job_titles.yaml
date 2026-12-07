@@ -1,0 +1,34 @@
+# Job families: family -> phrases searched in the job title.
+#
+# A job that matches any family is a "data job" (shown by default in the
+# dashboard); every other job is kept but hidden by default.
+# Same matching rules as location_keywords.yaml. A title can match several families.
+# Avoid single broad words like "AI" or "Data": they catch titles such as
+# "Datacenter Technician, AI Compute" or "AI Account Executive".
+
+ML / Applied Science: [
+  Machine Learning, ML, MLOps, ML Ops,
+  Applied Scientist, Research Scientist, Research Engineer,
+  Deep Learning, Computer Vision, NLP, Natural Language Processing,
+  Recommender, Recommendation Systems, Search Ranking, Ranking Engineer,
+]
+
+AI: [
+  AI Engineer, AI Engineering, Applied AI, AI Research, AI Researcher, AI Scientist,
+  AI Platform, AI Infrastructure, AI Evaluation, AI Architect,
+  Generative AI, GenAI, LLM, Agentic, AI Agents, Evals, Evaluation Engineer,
+]
+
+Data Science: [
+  Data Scientist, Data Science, Decision Scientist, Quantitative Scientist,
+  Statistician,
+]
+
+Data Engineering: [
+  Data Engineer, Data Engineering, Data Platform, Data Infrastructure, ETL Engineer,
+]
+
+Analytics / BI: [
+  Data Analyst, Data Analytics, Analytics Engineer, Analytics Engineering,
+  BI Engineer, BI Developer, BI Analyst, Business Intelligence, Product Analyst,
+]

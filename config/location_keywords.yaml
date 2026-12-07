@@ -1,0 +1,43 @@
+# Location tags: tag -> phrases searched in the job's location and secondary locations.
+#
+# Matching ignores case, only matches whole words, treats spaces and hyphens alike
+# ("time zone" also matches "time-zone" and "timezone") and lets a phrase match its
+# plural ("time zone" matches "time zones"; write phrases in singular).
+# A job gets every tag whose phrases appear; tags never exclude each other.
+#
+# The Remote, Hybrid and On-site tags also come from Ashby's workplace type field
+# (see README, "Location tags"); the phrases below add matches from the text.
+
+Remote: [remote, fully remote, work from home, WFH]
+Hybrid: [hybrid]
+On-site: [on-site, onsite, in office]
+
+# Regions
+Americas: [Americas, AMER, AMERS]
+LATAM: [LATAM, Latin America, South America, Central America]
+North America: [North America, NAMER, NORAM]
+Worldwide: [worldwide, global, anywhere, any country, any location]
+EMEA: [EMEA]
+Europe: [Europe, EU]
+APAC: [APAC, Asia Pacific]
+
+# Working hours (a time zone is a schedule condition, not a country)
+US time zones: [
+  US time zone, US time zone overlap, US hours, US business hours,
+  North American time zone, Americas time zone,
+  EST, EDT, Eastern Time, Eastern Standard Time,
+  CST, Central Time, MST, Mountain Time, PST, PDT, Pacific Time,
+  UTC-5, UTC-4, GMT-5, GMT-4,
+]
+
+# Countries
+Colombia: [Colombia, Bogota, Bogotá, Medellin, Medellín, Cali, Barranquilla]
+Mexico: [Mexico, México, CDMX, Guadalajara, Monterrey]
+Brazil: [Brazil, Brasil, Sao Paulo, São Paulo]
+Argentina: [Argentina, Buenos Aires]
+Chile: [Chile, Santiago de Chile]
+Peru: [Peru, Perú, Lima]
+Costa Rica: [Costa Rica]
+Uruguay: [Uruguay, Montevideo]
+United States: [United States, USA, US, U.S., U.S.A., United States of America]
+Canada: [Canada]

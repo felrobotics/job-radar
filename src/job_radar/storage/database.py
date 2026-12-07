@@ -9,14 +9,14 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from job_radar.collectors.base import BoardResult
-from job_radar.models import Company, Job
+from job_radar.models import Company, Job, JobTags
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS companies (
@@ -72,10 +72,16 @@ CREATE TABLE IF NOT EXISTS jobs (
     salary_max REAL,
     salary_currency TEXT,
     salary_period TEXT,
-    job_family TEXT,
-    seniority TEXT,
     location_tags_json TEXT NOT NULL DEFAULT '[]',
+    job_families_json TEXT NOT NULL DEFAULT '[]',
+    is_data_job INTEGER NOT NULL DEFAULT 0,
+    levels_json TEXT NOT NULL DEFAULT '[]',
     technologies_json TEXT NOT NULL DEFAULT '[]',
+    tech_groups_json TEXT NOT NULL DEFAULT '[]',
+    tag_evidence_json TEXT NOT NULL DEFAULT '{}',
+    salary_min_monthly REAL,
+    salary_max_monthly REAL,
+    salary_unparsed INTEGER NOT NULL DEFAULT 0,
     first_seen_at TEXT NOT NULL,
     first_seen_run_id INTEGER REFERENCES search_runs(id),
     last_seen_at TEXT NOT NULL,
@@ -86,6 +92,7 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_open ON jobs(is_open);
+CREATE INDEX IF NOT EXISTS idx_jobs_data ON jobs(is_data_job);
 
 CREATE TABLE IF NOT EXISTS job_reviews (
     job_id INTEGER PRIMARY KEY REFERENCES jobs(id),
@@ -133,7 +140,37 @@ JOB_COLUMNS = (
     "salary_period",
 )
 
+TAG_COLUMNS = (
+    "location_tags_json",
+    "job_families_json",
+    "is_data_job",
+    "levels_json",
+    "technologies_json",
+    "tech_groups_json",
+    "tag_evidence_json",
+    "salary_min_monthly",
+    "salary_max_monthly",
+    "salary_unparsed",
+)
+
+# Columns added after the first release: (name, definition). Added to older
+# databases on open; nothing else in them changes.
+ADDED_JOB_COLUMNS = (
+    ("job_families_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ("is_data_job", "INTEGER NOT NULL DEFAULT 0"),
+    ("levels_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ("tech_groups_json", "TEXT NOT NULL DEFAULT '[]'"),
+    ("tag_evidence_json", "TEXT NOT NULL DEFAULT '{}'"),
+    ("salary_min_monthly", "REAL"),
+    ("salary_max_monthly", "REAL"),
+    ("salary_unparsed", "INTEGER NOT NULL DEFAULT 0"),
+)
+# Replaced by job_families_json and levels_json (a job can have several).
+REMOVED_JOB_COLUMNS = ("job_family", "seniority")
+
 NOT_FOUND = 404
+
+TagFunction = Callable[[Job], JobTags]
 
 
 def utc_now() -> str:
@@ -162,7 +199,21 @@ class Database:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA journal_mode = WAL")
+        self._migrate()
         self.conn.executescript(SCHEMA)
+
+    def _migrate(self) -> None:
+        """Bring a database created by an older version up to the current schema."""
+        columns = {row[1] for row in self.conn.execute("PRAGMA table_info(jobs)")}
+        if not columns:
+            return  # new database: SCHEMA creates everything
+        with self.conn:
+            for name, definition in ADDED_JOB_COLUMNS:
+                if name not in columns:
+                    self.conn.execute(f"ALTER TABLE jobs ADD COLUMN {name} {definition}")
+            for name in REMOVED_JOB_COLUMNS:
+                if name in columns:
+                    self.conn.execute(f"ALTER TABLE jobs DROP COLUMN {name}")
 
     def close(self) -> None:
         self.conn.close()
@@ -316,7 +367,11 @@ class Database:
     # --- jobs -------------------------------------------------------------
 
     def save_board_result(
-        self, run_id: int, company: CompanyRow, result: BoardResult
+        self,
+        run_id: int,
+        company: CompanyRow,
+        result: BoardResult,
+        tag: TagFunction | None = None,
     ) -> BoardSaveResult:
         """Store one board's outcome in a single transaction (keeps partial runs safe)."""
         now = utc_now()
@@ -374,7 +429,7 @@ class Database:
                 if job.ashby_job_id in seen:
                     continue
                 seen.add(job.ashby_job_id)
-                self._upsert_job(company.id, job, run_id, now)
+                self._upsert_job(company.id, job, tag(job) if tag else JobTags(), run_id, now)
                 if job.ashby_job_id not in known:
                     new += 1
 
@@ -385,11 +440,12 @@ class Database:
             )
         return BoardSaveResult(jobs_saved=len(seen), new_jobs=new, closed_jobs=len(closed))
 
-    def _upsert_job(self, company_id: int, job: Job, run_id: int, now: str) -> None:
-        values = _job_values(job)
-        columns = ", ".join(JOB_COLUMNS)
-        placeholders = ", ".join("?" * len(JOB_COLUMNS))
-        updates = ", ".join(f"{c} = excluded.{c}" for c in JOB_COLUMNS)
+    def _upsert_job(self, company_id: int, job: Job, tags: JobTags, run_id: int, now: str) -> None:
+        names = (*JOB_COLUMNS, *TAG_COLUMNS)
+        values = (*_job_values(job), *_tag_values(tags))
+        columns = ", ".join(names)
+        placeholders = ", ".join("?" * len(names))
+        updates = ", ".join(f"{c} = excluded.{c}" for c in names)
         self.conn.execute(
             f"""
             INSERT INTO jobs (company_id, ashby_job_id, {columns},
@@ -407,6 +463,36 @@ class Database:
         sql = "SELECT COUNT(*) FROM jobs" + (" WHERE is_open = 1" if open_only else "")
         return int(self.conn.execute(sql).fetchone()[0])
 
+    def retag_jobs(self, tag: TagFunction) -> int:
+        """Recompute the tags of every stored job (no network). Returns jobs updated."""
+        rows = self.conn.execute(
+            f"SELECT id, ashby_job_id, {', '.join(JOB_COLUMNS)} FROM jobs"
+        ).fetchall()
+        assignments = ", ".join(f"{c} = ?" for c in TAG_COLUMNS)
+        with self.conn:
+            self.conn.executemany(
+                f"UPDATE jobs SET {assignments} WHERE id = ?",
+                [(*_tag_values(tag(_row_to_job(row))), row["id"]) for row in rows],
+            )
+        return len(rows)
+
+    def tag_counts(self, column: str, *, data_jobs_only: bool = True) -> list[tuple[str, int]]:
+        """Open jobs per tag of a *_json list column, most common first."""
+        if column not in TAG_COLUMNS or not column.endswith("_json"):
+            raise ValueError(f"Not a tag list column: {column}")
+        where = "j.is_open = 1" + (" AND j.is_data_job = 1" if data_jobs_only else "")
+        rows = self.conn.execute(
+            f"""
+            SELECT t.value AS tag, COUNT(*) AS n FROM jobs j, json_each(j.{column}) t
+            WHERE {where} GROUP BY t.value ORDER BY n DESC, t.value
+            """
+        )
+        return [(str(r["tag"]), int(r["n"])) for r in rows]
+
+    def count_data_jobs(self) -> int:
+        sql = "SELECT COUNT(*) FROM jobs WHERE is_open = 1 AND is_data_job = 1"
+        return int(self.conn.execute(sql).fetchone()[0])
+
 
 def _job_values(job: Job) -> tuple[Any, ...]:
     data = job.model_dump()
@@ -414,3 +500,26 @@ def _job_values(job: Job) -> tuple[Any, ...]:
     data["is_remote"] = None if job.is_remote is None else int(job.is_remote)
     data["published_at"] = job.published_at.isoformat() if job.published_at else None
     return tuple(data[c] for c in JOB_COLUMNS)
+
+
+def _tag_values(tags: JobTags) -> tuple[Any, ...]:
+    return (
+        json.dumps(tags.location_tags),
+        json.dumps(tags.job_families),
+        int(tags.is_data_job),
+        json.dumps(tags.levels),
+        json.dumps(tags.technologies),
+        json.dumps(tags.tech_groups),
+        json.dumps(tags.evidence, ensure_ascii=False),
+        tags.salary_min_monthly,
+        tags.salary_max_monthly,
+        int(tags.salary_unparsed),
+    )
+
+
+def _row_to_job(row: sqlite3.Row) -> Job:
+    data = {c: row[c] for c in ("ashby_job_id", *JOB_COLUMNS)}
+    data["secondary_locations"] = json.loads(data.pop("secondary_locations_json") or "[]")
+    if data["is_remote"] is not None:
+        data["is_remote"] = bool(data["is_remote"])
+    return Job.model_validate(data)

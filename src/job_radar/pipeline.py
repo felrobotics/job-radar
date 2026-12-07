@@ -8,13 +8,14 @@ from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
+from job_radar.classifiers.tagger import Tagger
 from job_radar.collectors.ashby import AshbyCollector
 from job_radar.collectors.base import BoardResult, JobCollector
 from job_radar.config import Settings
 from job_radar.discovery.deriverge import careers_url, fetch_directory, import_csv
 from job_radar.http_client import make_client
 from job_radar.models import Company
-from job_radar.storage.database import CompanyRow, Database
+from job_radar.storage.database import CompanyRow, Database, TagFunction
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +82,7 @@ def search_jobs(
         skip_without_jobs=settings.ashby.skip_companies_without_jobs,
         limit=limit,
     )
+    tagger = Tagger.from_config()
     with make_client(settings.http) as client:
         collector = AshbyCollector(client, settings.http, settings.ashby.board_url)
         return run_search(
@@ -88,6 +90,7 @@ def search_jobs(
             collector,
             companies,
             concurrency=settings.http.concurrency,
+            tag=tagger.tag,
             on_progress=on_progress,
             should_stop=should_stop,
         )
@@ -99,6 +102,7 @@ def run_search(
     companies: Sequence[CompanyRow],
     *,
     concurrency: int,
+    tag: TagFunction | None = None,
     on_progress: ProgressCallback | None = None,
     should_stop: StopCheck | None = None,
 ) -> SearchProgress:
@@ -116,7 +120,7 @@ def run_search(
         for future in as_completed(futures):
             company = futures[future]
             result = future.result()
-            saved = db.save_board_result(progress.run_id, company, result)
+            saved = db.save_board_result(progress.run_id, company, result, tag)
             _update(progress, company, result, saved.jobs_saved, saved.new_jobs, saved.closed_jobs)
             if on_progress:
                 on_progress(progress)
@@ -144,6 +148,11 @@ def run_search(
             errors_count=progress.failed,
         )
     return progress
+
+
+def retag_jobs(db: Database) -> int:
+    """Re-read the keyword files and re-tag every stored job, without fetching anything."""
+    return db.retag_jobs(Tagger.from_config().tag)
 
 
 def _update(

@@ -1,7 +1,10 @@
+import sqlite3
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
+from job_radar.classifiers.tagger import Tagger
 from job_radar.collectors.base import BoardResult
 from job_radar.models import Company, Job
 from job_radar.pipeline import run_search
@@ -137,3 +140,47 @@ def test_add_missing_companies_does_not_touch_existing(db: Database) -> None:
     assert added == 1
     rows = db.conn.execute("SELECT ashby_slug, open_jobs_reported FROM companies ORDER BY 1")
     assert [tuple(r) for r in rows] == [("acme", 7), ("newco", None)]
+
+
+def test_search_stores_tags_and_retag_recomputes_them(db: Database) -> None:
+    db.upsert_companies([company("acme")])
+    remote_ml = job("1", "Senior ML Engineer").model_copy(
+        update={"location_raw": "Colombia", "workplace_type_raw": "Remote"}
+    )
+    tagger = Tagger.from_config()
+    run_search(
+        db,
+        FakeCollector({"acme": BoardResult("acme", [remote_ml, job("2", "Recruiter")])}),
+        db.companies_to_search(),
+        concurrency=1,
+        tag=tagger.tag,
+    )
+    row = db.conn.execute(
+        "SELECT location_tags_json, levels_json, is_data_job FROM jobs WHERE ashby_job_id = '1'"
+    ).fetchone()
+    assert tuple(row) == ('["Colombia", "Remote"]', '["Senior"]', 1)
+    assert db.count_data_jobs() == 1
+
+    db.conn.execute("UPDATE jobs SET location_tags_json = '[]', is_data_job = 0")
+    assert db.retag_jobs(tagger.tag) == 2
+    assert db.count_data_jobs() == 1
+    assert dict(db.tag_counts("location_tags_json")) == {"Colombia": 1, "Remote": 1}
+
+
+def test_old_database_is_migrated(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        """
+        CREATE TABLE jobs (id INTEGER PRIMARY KEY, company_id INTEGER, title TEXT,
+            is_open INTEGER NOT NULL DEFAULT 1, job_family TEXT,
+            seniority TEXT, location_tags_json TEXT NOT NULL DEFAULT '[]');
+        INSERT INTO jobs (title) VALUES ('Data Engineer');
+        """
+    )
+    conn.close()
+    with Database(path) as migrated:
+        columns = {r[1] for r in migrated.conn.execute("PRAGMA table_info(jobs)")}
+        assert {"job_families_json", "levels_json", "salary_min_monthly"} <= columns
+        assert not {"job_family", "seniority"} & columns
+        assert migrated.conn.execute("SELECT title FROM jobs").fetchone()[0] == "Data Engineer"

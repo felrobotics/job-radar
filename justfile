@@ -20,6 +20,10 @@ search *args:
 retry:
     job-radar search --retry-failed
 
+# Re-tag stored jobs after editing the keyword files in config/ (no network)
+retag:
+    job-radar retag
+
 # Show counts and the latest 10 runs
 status:
     job-radar status
