@@ -6,12 +6,114 @@ Everything runs on demand from your machine; nothing runs in the background.
 
 Spec: [docs/spec_remote_americas_job_radar.md](docs/spec_remote_americas_job_radar.md)
 
+The project was built in three phases, and you use it in the same order:
+
+| Phase | What it does | Main command |
+|---|---|---|
+| 1. Collect | Download the list of companies that use Ashby, then fetch their public job boards into a local SQLite database | `job-radar discover`, `job-radar search` |
+| 2. Tag | Tag every job with location, job family, level and technologies using plain keyword lists | runs during `search`; `job-radar retag` after editing keywords |
+| 3. Explore | Streamlit dashboard to filter jobs and record your reviews | `streamlit run dashboard/app.py` |
+
+## Quick start: from zero to dashboard
+
+### Phase 0: install
+
+You need `git` and [uv](https://docs.astral.sh/uv/). uv installs Python 3.13 by
+itself (it is pinned in `.python-version`), so you do not need to install Python.
+
+```bash
+# Install uv (Linux / macOS) if you don't have it, then open a new terminal
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+git clone https://github.com/felrobotics/job-radar.git
+cd job-radar
+uv sync                      # creates .venv and installs everything (including `just`)
+source .venv/bin/activate    # once per terminal; or prefix every command with `uv run`
+```
+
+No API keys, accounts or `.env` file are needed: every data source is public.
+
+### Phase 1: collect companies and jobs
+
+```bash
+job-radar discover               # 1. download the list of companies using Ashby (Deriverge)
+job-radar search --limit 30      # 2. test run: fetch only the 30 biggest boards
+job-radar search                 # 3. fetch every board (takes a while; Ctrl+C keeps what was fetched)
+job-radar search --retry-failed  # 4. retry only the boards that failed
+job-radar status                 # 5. check counts and the latest runs
+```
+
+The database is created automatically at `data/job_radar.db` the first time.
+
+### Phase 2: tags
+
+Tagging happens automatically during `search`, so there is nothing extra to run
+after Phase 1. If you edit a keyword file in `config/` (see [Tags](#tags)), re-tag
+the stored jobs without downloading anything:
+
+```bash
+job-radar retag
+```
+
+### Phase 3: dashboard
+
+```bash
+streamlit run dashboard/app.py   # opens http://localhost:8501
+```
+
+Start on the **Jobs** page, click a row to read the job, and record a review
+(status, notes, "open to Colombia" check). Your reviews show up in **My jobs**.
+
+### Day to day
+
+```bash
+source .venv/bin/activate
+just search        # refresh all boards (new jobs are marked "new in last search")
+just retry         # if some boards failed
+just dashboard     # review the new jobs
+```
+
+Run `just discover` now and then (e.g. weekly) to pick up new companies.
+
 ## Setup
 
 Requires [uv](https://docs.astral.sh/uv/). Python 3.13 is pinned in `.python-version`.
 
 ```bash
 uv sync            # creates .venv and installs everything
+```
+
+## What is not in Git
+
+These stay on your machine only (see `.gitignore`):
+
+| Path | What it is |
+|---|---|
+| `.venv/` | Virtual environment, recreated by `uv sync` |
+| `data/job_radar.db` (+ `-wal`, `-shm`) | Your jobs, reviews and notes |
+| `.env`, `.env.*` | Not used today; ignored in case you add one |
+| `.streamlit/secrets.toml` | Not used today; ignored in case you add one |
+| `.vscode/`, `.idea/`, caches, `__pycache__/` | Editor and tool files |
+
+`.streamlit/config.toml` is committed: it only binds the dashboard to `localhost`
+and turns off Streamlit usage statistics.
+
+## Project layout
+
+```text
+config/       settings.yaml (database path, URLs, HTTP limits) and the keyword files
+src/job_radar/
+  cli.py          `job-radar` command (discover, search, retag, status)
+  pipeline.py     discover / search / retag steps
+  discovery/      company list from Deriverge or a CSV
+  collectors/     Ashby job board client and parser
+  classifiers/    keyword tagger and salary normalisation
+  storage/        SQLite schema and queries
+  explore.py      read-only queries used by the dashboard
+dashboard/    Streamlit app (app.py + pages/)
+tests/        pytest suite with a recorded Ashby board fixture
+docs/         spec and future improvements
+justfile      shortcuts (`just` lists them)
 ```
 
 ## Shortcuts with just
@@ -46,6 +148,19 @@ job-radar search --company nousresearch revenuecat  # specific boards
 job-radar search --retry-failed        # only boards that failed last time
 job-radar retag                        # re-tag stored jobs (no network)
 job-radar status                       # counts and the latest 10 runs
+```
+
+Add `-v` for debug logging, e.g. `job-radar -v search --limit 5`.
+
+A CSV for `discover --csv` needs a header row with `company_name` and `ashby_slug`
+(the slug in `jobs.ashbyhq.com/<slug>`); instead of the slug you can give a
+`careers_url` like `https://jobs.ashbyhq.com/revenuecat`. Optional columns: `country`,
+`website`, `open_jobs`. The CSV exported from the Deriverge page also works.
+
+```csv
+company_name,ashby_slug
+RevenueCat,revenuecat
+Nous Research,nousresearch
 ```
 
 Press Ctrl+C to stop a search; everything fetched so far stays saved.
@@ -166,3 +281,7 @@ just check    # all of the above
 - Company list: [Deriverge — companies using Ashby](https://deriverge.com/tools/companies-using-ashby/)
   (`https://deriverge.com/tools/data/ats/ashby.json`, CC BY 4.0).
 - Jobs: [Ashby public job posting API](https://developers.ashbyhq.com/docs/public-job-posting-api).
+
+## License
+
+[MIT](LICENSE).
